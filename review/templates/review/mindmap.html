@@ -1,0 +1,101 @@
+{% extends "review/base.html" %}
+{% load static %}
+
+{% block title %}{{ subject.name }} · 知识树{% endblock %}
+
+{% block content %}
+    <div class="mindmap-page">
+        <header class="page-heading">
+            <div>
+                <a class="back-link" href="{% url 'review:knowledge_tree' %}">← 科目列表</a>
+                <h1 id="mindmap-title">{{ subject.name }}</h1>
+            </div>
+            <div class="actions">
+                <a class="button button-small" href="{% url 'review:resource_import' %}?subject={{ subject.pk }}">上传资料生成知识树</a>
+            </div>
+        </header>
+
+        <section class="panel mindmap-panel" data-knowledge-map data-edit-url="{% url 'review:mindmap_edit' subject.pk %}" aria-labelledby="mindmap-title" hidden>
+            <div class="panel-heading outline-heading mindmap-heading">
+                <div class="mindmap-progress" aria-label="科目进度">
+                    <strong data-map-progress-value>{% if outline.progress.total %}{{ outline.progress.percent|floatformat:'-1u' }}%{% else %}待建任务{% endif %}</strong>
+                    <span data-map-progress-caption>{% if outline.progress.total %}已完成 {{ outline.progress.completed }} / {{ outline.progress.total }} 张任务卡{% endif %}</span>
+                    <span class="count-label" data-map-count>{{ outline.branches|length }} 个节点</span>
+                </div>
+                <div class="actions" aria-label="画布缩放和定位" role="group">
+                    <button class="button button-small mindmap-zoom-button" type="button" data-map-action="zoom-out" aria-label="缩小">−</button>
+                    <span class="mindmap-zoom-value" data-map-zoom>100%</span>
+                    <button class="button button-small mindmap-zoom-button" type="button" data-map-action="zoom-in" aria-label="放大">＋</button>
+                    <button class="button button-small" type="button" data-map-action="center">定位科目</button>
+                </div>
+            </div>
+            <div class="mindmap-toolbar">
+                <strong class="mindmap-selection" data-map-selection>{{ subject.name }}</strong>
+                <div class="actions" aria-label="选中节点的操作" role="group">
+                    <button class="button button-small button-mint" type="button" data-map-action="add">＋ 子节点</button>
+                    <a class="button button-small" data-map-resource data-resource-dialog-trigger hidden>添加资料</a>
+                    <button class="button button-small" type="button" data-map-action="rename" hidden>改名</button>
+                    <a class="button button-small" data-map-details hidden>详情</a>
+                    <a class="button button-small" data-map-properties hidden>编辑属性</a>
+                    <button class="button button-small button-danger" type="button" data-map-action="delete" hidden>删除节点</button>
+                </div>
+            </div>
+            <p class="mindmap-hint" id="mindmap-hint">拖动空白处平移画布；右键节点或空白处打开快捷菜单；双击节点改名；拖拽节点可移动或调整顺序；选中节点后可用 Enter 改名、Delete 删除。</p>
+            <p class="mindmap-status" data-map-status role="status" aria-live="polite"></p>
+            <div class="map-viewport" data-map-viewport tabindex="0" aria-label="脑图画布" aria-describedby="mindmap-hint" role="region">
+                <div class="map-surface" data-map-surface>
+                    <div class="map-diagram" data-map-diagram></div>
+                </div>
+            </div>
+            <div class="map-context-menu" data-map-context-menu role="menu" aria-label="节点快捷操作" hidden>
+                <button type="button" role="menuitem" data-menu-action="add"><span class="map-context-mark" aria-hidden="true">＋</span>添加子节点</button>
+                <button type="button" role="menuitem" data-menu-action="rename"><span class="map-context-mark" aria-hidden="true">✎</span>重命名<span class="map-context-key">Enter</span></button>
+                <button type="button" role="menuitem" data-menu-action="task"><span class="map-context-mark" aria-hidden="true">✓</span><span data-menu-task-label>完成待办</span></button>
+                <button type="button" role="menuitem" data-menu-action="toggle"><span class="map-context-mark" aria-hidden="true">▸</span><span data-menu-toggle-label>收起分支</span></button>
+                <a role="menuitem" data-menu-action="details" href="#"><span class="map-context-mark" aria-hidden="true">◎</span>打开详情</a>
+                <a role="menuitem" data-menu-action="properties" href="#"><span class="map-context-mark" aria-hidden="true">✍</span>编辑属性</a>
+                <a role="menuitem" data-menu-action="resource" href="#" data-resource-dialog-trigger><span class="map-context-mark" aria-hidden="true">▤</span>添加资料</a>
+                <span class="map-context-separator" role="separator"></span>
+                <button type="button" role="menuitem" data-menu-action="delete" class="map-context-danger"><span class="map-context-mark" aria-hidden="true">×</span>删除节点<span class="map-context-key">Delete</span></button>
+                <button type="button" role="menuitem" data-menu-action="root"><span class="map-context-mark" aria-hidden="true">＋</span>添加顶层节点</button>
+                <button type="button" role="menuitem" data-menu-action="center"><span class="map-context-mark" aria-hidden="true">⌖</span>定位科目</button>
+            </div>
+            {% if outline.roots %}
+                <details class="progress-help">
+                    <summary>进度怎么算？</summary>
+                    <p>每个知识点按一张待办卡计算完成进度。章节和科目汇总时，重点知识点的待办按两倍计入。掌握状态可以单独编辑。</p>
+                </details>
+            {% endif %}
+            <dialog class="map-delete-dialog" data-map-delete-dialog aria-labelledby="map-delete-title" aria-describedby="map-delete-description">
+                <form method="dialog">
+                    <h2 id="map-delete-title">删除节点</h2>
+                    <p id="map-delete-description" data-map-delete-description></p>
+                    <div class="actions map-delete-actions">
+                        <button class="button button-small" type="submit" value="cancel" autofocus>取消</button>
+                        <button class="button button-small button-danger" type="submit" value="delete">删除节点</button>
+                    </div>
+                </form>
+            </dialog>
+            <form method="post" data-map-csrf hidden>{% csrf_token %}</form>
+            {{ map_data|json_script:'knowledge-map-data' }}
+        </section>
+
+        <section class="panel outline-panel" data-map-fallback aria-labelledby="outline-title">
+            <div class="panel-heading outline-heading">
+                <h2 id="outline-title">章节与知识点</h2>
+                <a class="button button-small" href="{% url 'review:create_node' subject.pk %}">＋ 添加节点</a>
+            </div>
+            {% if outline.roots %}
+                <div class="tree-guide" aria-hidden="true"><span>层级</span><span>掌握状态</span><span>学习进度</span></div>
+                <ul class="tree-roots">
+                    {% for branch in outline.roots %}{% include 'review/knowledge_tree.html#tree_branch' %}{% endfor %}
+                </ul>
+            {% else %}
+                <p class="aside-empty">添加第一个节点</p>
+            {% endif %}
+        </section>
+    </div>
+
+    {% include 'review/resource_dialog.html' %}
+    <script src="{% static 'review/knowledge_tree.js' %}" defer></script>
+{% endblock %}

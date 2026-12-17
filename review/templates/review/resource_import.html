@@ -1,0 +1,114 @@
+{% extends "review/base.html" %}
+
+{% block title %}上传资料生成知识树{% endblock %}
+
+{% block content %}
+    <div class="import-page">
+        <a class="back-link" href="{% url 'review:resource_list' %}">← 返回资料库</a>
+
+        <div class="import-layout{% if draft or failed_files %} import-layout-with-draft{% endif %}">
+            <section class="panel editor" aria-labelledby="import-title">
+                <div class="editor-header">
+                    <h1 id="import-title">上传资料生成知识树</h1>
+                    <p>可一次选择多份资料。逐份预览章节和知识点，确认后导入同一科目。</p>
+                </div>
+
+                <form class="editor-form import-form" method="post" enctype="multipart/form-data" action="{% url 'review:resource_import' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="preview">
+                    {{ form.non_field_errors }}
+                    {% for field in form %}
+                        <div class="form-field">
+                            {{ field.label_tag }}
+                            {{ field }}
+                            {% if field.help_text %}<p class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+                            {{ field.errors }}
+                            {% if field.name == 'mode' %}
+                                {% if ai_ready %}
+                                    <p class="field-help">选择 AI 分析后，文件名和提取的正文可能分段发送给 DeepSeek，并产生调用费用。选择本地提取时，资料在本站处理。</p>
+                                {% else %}
+                                    <p class="field-help">当前可使用本地提取。设置 <code>DEEPSEEK_API_KEY</code> 后可选择 AI 分析，默认使用 <code>deepseek-flash</code>。</p>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                    <div class="actions form-actions">
+                        <button type="submit" class="button button-ink">生成预览</button>
+                    </div>
+                </form>
+            </section>
+
+            {% if draft or failed_files %}
+                <div class="import-results" id="import-preview">
+                    {% if failed_files %}
+                        <section class="panel import-preview import-rejected" aria-labelledby="import-rejected-title">
+                            <div class="panel-heading">
+                                <h2 id="import-rejected-title">本次上传未生成预览</h2>
+                            </div>
+                            <ul class="import-files" role="list">
+                                {% for file in failed_files %}
+                                    <li class="import-file import-file-failed">
+                                        <p class="import-file-name">{{ file.source_name }}</p>
+                                        <p class="import-file-error">{{ file.error }}</p>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                            {% if draft %}<p class="import-previous">下方是上一次保留的草稿。</p>{% endif %}
+                        </section>
+                    {% endif %}
+
+                    {% if draft %}
+                        <section class="panel import-preview" aria-labelledby="import-preview-title">
+                            <div class="panel-heading">
+                                <h2 id="import-preview-title">知识树草稿</h2>
+                                <span class="count-label">成功 {{ draft.success_count }}/{{ draft.files|length }} 份 · {{ draft.node_count }} 个节点</span>
+                            </div>
+                            <dl class="import-preview-meta">
+                                <div><dt>导入到</dt><dd>{{ draft.subject_name }}</dd></div>
+                                <div><dt>生成方式</dt><dd>{% if draft.mode == 'ai' %}AI 分析{% else %}本地提取{% endif %}</dd></div>
+                            </dl>
+                            <ul class="import-files" role="list">
+                                {% for file in draft.files %}
+                                    {% if file.error %}
+                                        <li class="import-file import-file-failed">
+                                            <p class="import-file-name">{{ file.source_name }}</p>
+                                            <p class="import-file-error">解析失败。{{ file.error }}</p>
+                                        </li>
+                                    {% else %}
+                                        <li class="import-file">
+                                            <details{% if forloop.first or draft.success_count == 1 %} open{% endif %}>
+                                                <summary><span class="import-file-name">{{ file.source_name }}</span> <span class="import-file-count">{{ file.nodes|length }} 个节点</span></summary>
+                                                <ol class="import-outline" role="list" tabindex="0" aria-label="{{ file.source_name }} 待导入的章节和知识点">
+                                                    {% for node in file.nodes %}
+                                                        <li class="import-node" data-depth="{{ node.depth }}">
+                                                            <div class="import-node-row">
+                                                                <span class="import-node-level">第 {{ node.depth|add:"1" }} 层，</span>
+                                                                <span class="stamp import-node-{{ node.kind }}">{% if node.kind == 'chapter' %}章节{% else %}知识点{% endif %}</span>
+                                                                <span class="import-node-title">{{ node.title }}</span>
+                                                            </div>
+                                                            {% if node.source or node.evidence %}
+                                                                <small class="field-help">{{ node.source }}{% if node.source and node.evidence %} · {% endif %}{{ node.evidence }}</small>
+                                                            {% endif %}
+                                                        </li>
+                                                    {% endfor %}
+                                                </ol>
+                                            </details>
+                                        </li>
+                                    {% endif %}
+                                {% endfor %}
+                            </ul>
+                            {% if draft.node_count %}
+                                <form class="import-confirm" method="post" action="{% url 'review:resource_import' %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="confirm">
+                                    <input type="hidden" name="draft_token" value="{{ draft.token }}">
+                                    <button type="submit" class="button button-ink">确认导入知识树</button>
+                                </form>
+                            {% endif %}
+                        </section>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

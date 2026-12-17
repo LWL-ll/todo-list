@@ -1,0 +1,80 @@
+{% load static %}
+
+{% partialdef module_navigation %}
+    {% with route=request.resolver_match.url_name %}
+        <nav class="module-navigation" aria-label="主导航">
+            <form class="sidebar-search{% if active_page == 'search' %} sidebar-search-current{% endif %}" action="{% url 'review:global_search' %}" method="get" role="search">
+                <input name="q" type="search" value="{{ query|default:'' }}" placeholder="全局搜索" aria-label="全局搜索" required>
+                <button type="submit" aria-label="搜索"><span class="search-mark" aria-hidden="true"></span></button>
+            </form>
+            <ul class="module-links">
+                <li>
+                    <a class="module-link module-tree" href="{% url 'review:knowledge_tree' %}"{% if active_page == 'tree' %} aria-current="true"{% endif %}>
+                        <span class="module-mark" aria-hidden="true"></span><span>知识树</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="module-link module-tasks{% if route == 'task_inbox' %} module-parent-current{% endif %}" href="{% url 'review:task_list' %}"{% if active_page == 'tasks' and route != 'task_inbox' %} aria-current="true"{% endif %}>
+                        <span class="module-mark" aria-hidden="true"></span><span>任务卡</span>
+                    </a>
+                    <ul class="module-subnav">
+                        <li><a href="{% url 'review:task_inbox' %}"{% if route == 'task_inbox' %} aria-current="page"{% endif %}>任务收件箱</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a class="module-link module-planning" href="{% url 'review:planning' %}"{% if active_page == 'planning' and route != 'task_inbox' %} aria-current="true"{% endif %}>
+                        <span class="module-mark" aria-hidden="true"></span><span>复习规划</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="module-link module-timeline" href="{% url 'review:learning_timeline' %}"{% if active_page == 'timeline' %} aria-current="page"{% endif %}>
+                        <span class="module-mark" aria-hidden="true"></span><span>学习时间线</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="module-link module-review" href="{% url 'review:ai_review' %}"{% if active_page == 'ai_review' %} aria-current="true"{% endif %}>
+                        <span class="module-mark" aria-hidden="true"></span><span>智能复习</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="module-link module-resources" href="{% url 'review:resource_list' %}"{% if active_page == 'resources' %} aria-current="true"{% endif %}>
+                        <span class="module-mark" aria-hidden="true"></span><span>资料库</span>
+                    </a>
+                </li>
+            </ul>
+            <a class="button button-small sidebar-action" href="{% url 'review:create_task' %}"><span aria-hidden="true">＋</span> 新建任务</a>
+        </nav>
+    {% endwith %}
+{% endpartialdef %}
+
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}知识树{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'review/site.css' %}">
+</head>
+<body>
+    <a class="skip-link" href="#main">跳到正文</a>
+    <div class="app-layout" data-section="{% if request.resolver_match.url_name == 'task_inbox' %}tasks{% else %}{{ active_page }}{% endif %}">
+        <aside class="app-sidebar">
+            {% partial module_navigation %}
+        </aside>
+        <header class="mobile-header">
+            <details class="mobile-menu">
+                <summary class="button button-small"><span aria-hidden="true">☰</span> 导航</summary>
+                {% partial module_navigation %}
+            </details>
+        </header>
+        <main id="main" class="container main-content" tabindex="-1">
+            {% if messages %}
+                <div class="flash-list" role="status">
+                    {% for message in messages %}<p class="flash"><span aria-hidden="true">✓</span> {{ message }}</p>{% endfor %}
+                </div>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>

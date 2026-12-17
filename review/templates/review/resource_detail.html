@@ -1,0 +1,43 @@
+{% extends "review/base.html" %}
+
+{% block title %}{{ resource.title }}{% endblock %}
+
+{% block content %}
+    <nav class="breadcrumbs" aria-label="当前位置">
+        <a href="{% url 'review:resource_list' %}">资料库</a><span aria-hidden="true">/</span><span aria-current="page">{{ resource.title }}</span>
+    </nav>
+    <header class="page-heading" aria-labelledby="resource-title">
+        <div>
+            <h1 id="resource-title">{{ resource.title }}</h1>
+            <div class="stamp-row">
+                <span class="stamp resource-{{ resource.kind }}">{{ resource.get_kind_display }}</span>
+                {% if resource.page_label %}<span class="count-label">{{ resource.page_label }}</span>{% endif %}
+            </div>
+        </div>
+        <div class="actions">
+            {% if resource.url %}
+                <a class="button button-ink" href="{{ resource.url }}" target="_blank" rel="noopener noreferrer">打开资料链接 <span aria-hidden="true">↗</span></a>
+            {% endif %}
+            <a class="button{% if not resource.url %} button-ink{% endif %}" href="{% url 'review:edit_resource' resource.pk %}">编辑资料</a>
+        </div>
+    </header>
+    {% if resource.body %}
+        <section class="panel resource-panel resource-linked" aria-labelledby="resource-note-title">
+            <div class="panel-heading"><h2 id="resource-note-title">笔记正文</h2></div>
+            <div class="resource-body">{{ resource.body }}</div>
+        </section>
+    {% endif %}
+
+    <section class="panel resource-panel resource-linked" aria-labelledby="resource-nodes-title">
+        <div class="panel-heading"><h2 id="resource-nodes-title">关联知识点</h2></div>
+        {% if nodes %}
+            <ul class="resource-rows">
+                {% for node in nodes %}
+                    <li><span class="stamp">{{ node.get_kind_display }}</span><a href="{% url 'review:knowledge_detail' node.pk %}">{{ node }}</a></li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="planner-empty">暂无关联知识点。可在编辑资料时添加关联。</p>
+        {% endif %}
+    </section>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "review/base.html" %}
+
+{% block title %}全局搜索{% endblock %}
+
+{% block content %}
+    <header class="page-heading" aria-labelledby="search-title">
+        <h1 id="search-title">全局搜索</h1>
+        <form class="search-form" action="{% url 'review:global_search' %}" method="get" role="search">
+            <label for="search-query">搜索科目、知识点、任务和资料</label>
+            <div class="search-controls">
+                <input type="search" id="search-query" name="q" value="{{ query }}" required>
+                <button class="button button-ink" type="submit">搜索</button>
+            </div>
+        </form>
+    </header>
+    {% if result_count %}
+        <div class="search-results">
+            {% for label, items in groups %}
+                {% if items %}
+                    <section class="panel resource-panel" aria-labelledby="results-{{ forloop.counter }}">
+                        <div class="panel-heading"><h2 id="results-{{ forloop.counter }}">{{ label }}</h2><span class="count-label">{{ items|length }} 条</span></div>
+                        <ul class="search-result-list">
+                            {% for item in items %}
+                                <li><a href="{{ item.url }}"><span><strong>{{ item.title }}</strong><small>{{ item.meta }}</small></span><span aria-hidden="true">→</span></a></li>
+                            {% endfor %}
+                        </ul>
+                    </section>
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% elif query %}
+        <div class="panel empty-state compact-empty">
+            <h2>暂无匹配结果</h2>
+            <p>试试更短的科目、知识点或资料名称。</p>
+        </div>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "review/base.html" %}
+
+{% block title %}资料库{% endblock %}
+
+{% block content %}
+    <header class="page-heading" aria-labelledby="resources-title">
+        <h1 id="resources-title">资料库</h1>
+        <div class="actions">
+            <a class="button button-ink" href="{% url 'review:resource_import' %}">上传资料生成知识树</a>
+            <a class="button" href="{% url 'review:create_resource' %}"><span aria-hidden="true">＋</span> 添加资料</a>
+        </div>
+    </header>
+    <section aria-labelledby="resource-list-title">
+        <div class="task-toolbar module-toolbar">
+            <h2 id="resource-list-title">学习资料 <span class="count-label">{{ resources|length }} 份</span></h2>
+            <nav class="status-filters" aria-label="按资料类型筛选">
+                <a href="{% url 'review:resource_list' %}"{% if not active_kind %} aria-current="true"{% endif %}>全部</a>
+                {% for value, label in kinds %}
+                    <a href="{% url 'review:resource_list' %}?kind={{ value }}"{% if active_kind == value %} aria-current="true"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </nav>
+        </div>
+        {% if resources %}
+            <div class="cards-grid">
+                {% for resource in resources %}
+                    <article class="task-card resource-card">
+                        <div class="stamp-row task-stamps">
+                            <span class="stamp resource-{{ resource.kind }}">{{ resource.get_kind_display }}</span>
+                            <span class="muted">{{ resource.node_count }} 个关联节点</span>
+                        </div>
+                        <h3><a href="{% url 'review:resource_detail' resource.pk %}">{{ resource.title }}</a></h3>
+                        {% if resource.page_label %}<p>{{ resource.page_label }}</p>{% endif %}
+                        {% if resource.body %}<p class="task-description">{{ resource.body|truncatechars:100 }}</p>{% endif %}
+                        <div class="card-actions">
+                            <a class="button button-small" href="{% url 'review:resource_detail' resource.pk %}" aria-label="查看资料：{{ resource.title }}">查看详情</a>
+                            {% if resource.url %}<a class="button button-small" href="{{ resource.url }}" target="_blank" rel="noopener noreferrer" aria-label="打开原链接：{{ resource.title }}">打开链接 <span aria-hidden="true">↗</span></a>{% endif %}
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="panel empty-state">
+                {% if active_kind %}
+                    <h3>暂无这类资料</h3>
+                    <a class="text-link" href="{% url 'review:resource_list' %}">查看全部资料 →</a>
+                {% else %}
+                    <h3>还没有学习资料</h3>
+                    <p>添加课件链接、教材页码、笔记或题库。</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

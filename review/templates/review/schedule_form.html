@@ -1,0 +1,46 @@
+{% extends "review/base.html" %}
+
+{% block title %}任务排期{% endblock %}
+
+{% block content %}
+    <div class="form-layout">
+        <a class="back-link" href="{{ back_url }}">← 返回复习规划</a>
+        <section class="panel editor" aria-labelledby="schedule-title">
+            <div class="editor-header">
+                <h1 id="schedule-title">任务排期</h1>
+                <p>{{ task.title }}</p>
+                {% if task.exam %}<p>关联考试 · {{ task.exam.title }}（{{ task.exam.date|date:"n月j日" }}）</p>{% endif %}
+            </div>
+            <form class="editor-form" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="schedule">
+                <input type="hidden" name="return_date" value="{{ return_day|date:'Y-m-d' }}">
+                {{ form.non_field_errors }}
+                {% for field in form %}
+                    <div class="form-field">
+                        {{ field.label_tag }} {{ field }}
+                        {% if field.help_text %}<p class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+                        {{ field.errors }}
+                    </div>
+                {% endfor %}
+                {% if issues %}
+                    <div class="conflict-notice" role="alert">
+                        <h2>请确认以下冲突</h2>
+                        <ul>{% for issue in issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+                    </div>
+                {% endif %}
+                <div class="actions form-actions">
+                    <button class="button button-ink" type="submit">保存排期</button>
+                    {% if confirmation %}<button class="button button-warning" type="submit" name="confirmation" value="{{ confirmation }}">仍按此排期</button>{% endif %}
+                </div>
+            </form>
+            {% if had_schedule %}
+                <form class="schedule-clear" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="return_date" value="{{ return_day|date:'Y-m-d' }}">
+                    <button class="button button-small" type="submit" name="action" value="clear">{% if task.status == 'done' %}清除排期{% else %}退回收件箱{% endif %}</button>
+                </form>
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}

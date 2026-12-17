@@ -1,0 +1,62 @@
+{% extends "review/base.html" %}
+
+{% block title %}学习时间线{% endblock %}
+
+{% block content %}
+    {% url 'review:learning_timeline' as timeline_url %}
+    <section class="panel planning-timeline timeline-page" aria-labelledby="timeline-title">
+        <header class="panel-heading planner-section-heading">
+            <h1 id="timeline-title">学习时间线</h1>
+            <nav class="actions" aria-label="时间线查看范围">
+                <a class="button button-small{% if not month_view %} button-ink{% endif %}" href="{{ timeline_url }}?date={{ selected|date:'Y-m-d' }}"{% if not month_view %} aria-current="true"{% endif %}>按天</a>
+                <a class="button button-small{% if month_view %} button-ink{% endif %}" href="{{ timeline_url }}?date={{ selected|date:'Y-m-d' }}&amp;view=month"{% if month_view %} aria-current="true"{% endif %}>按月</a>
+            </nav>
+        </header>
+
+        <div class="timeline-toolbar">
+            <div class="timeline-period">
+                <h2>
+                    {% if month_view %}{{ selected|date:"Y年n月" }}{% else %}<time datetime="{{ selected|date:'Y-m-d' }}">{{ selected|date:"Y年n月j日" }}</time>{% endif %}
+                </h2>
+                {% if not month_view and selected == today %}<span class="stamp">今天</span>{% endif %}
+            </div>
+            <nav class="actions" aria-label="{% if month_view %}切换月份{% else %}切换日期{% endif %}">
+                {% if previous %}
+                    <a class="icon-button" href="{{ timeline_url }}?date={{ previous|date:'Y-m-d' }}{% if month_view %}&amp;view=month{% endif %}" aria-label="{% if month_view %}上个月{% else %}前一天{% endif %}">←</a>
+                {% endif %}
+                <a class="button button-small" href="{{ timeline_url }}{% if month_view %}?view=month{% endif %}">{% if month_view %}本月{% else %}今天{% endif %}</a>
+                {% if following %}
+                    <a class="icon-button" href="{{ timeline_url }}?date={{ following|date:'Y-m-d' }}{% if month_view %}&amp;view=month{% endif %}" aria-label="{% if month_view %}下个月{% else %}后一天{% endif %}">→</a>
+                {% endif %}
+            </nav>
+            <form class="actions timeline-date-form" action="{{ timeline_url }}" method="get">
+                {% if month_view %}<input type="hidden" name="view" value="month">{% endif %}
+                <input id="timeline-date" type="date" name="date" aria-label="选择日期" value="{{ selected|date:'Y-m-d' }}" required>
+                <button class="button button-small" type="submit">跳转</button>
+            </form>
+        </div>
+
+        {% if timeline %}
+            <ol class="timeline-list">
+                {% for day, entries in timeline %}
+                    <li{% if month_view %} class="timeline-day"{% endif %}>
+                        {% if month_view %}
+                            <h3><a href="{{ timeline_url }}?date={{ day|date:'Y-m-d' }}"><time datetime="{{ day|date:'Y-m-d' }}">{{ day|date:"n月j日" }}</time></a>{% if day == today %} <span class="stamp">今天</span>{% endif %}</h3>
+                        {% endif %}
+                        <ul class="timeline-entries">
+                            {% for entry in entries %}
+                                <li>
+                                    <span class="stamp{% if entry.kind == '完成' %} status-done{% endif %}">{{ entry.kind }}</span>
+                                    <a href="{% url 'review:edit_task' entry.task.pk %}">{{ entry.task.title }}</a>
+                                    {% if entry.time %}<time datetime="{{ entry.time|time:'H:i' }}">{{ entry.time|time:"H:i" }}</time>{% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <p class="planner-empty">{% if month_view %}这个月{% else %}这一天{% endif %}暂无排期或完成记录。</p>
+        {% endif %}
+    </section>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% load static %}
+
+{% partialdef fields %}
+    <form class="resource-dialog-form" action="{{ form_url }}" method="post" data-resource-dialog-form>
+        {% csrf_token %}
+        <p class="resource-dialog-node">关联节点 <strong>{{ node.title }}</strong></p>
+        {{ form.non_field_errors }}
+        {% for field in form %}
+            <div class="form-field">
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.help_text %}<p class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+        <div class="actions form-actions">
+            <button class="button button-ink" type="submit">保存资料</button>
+            <button class="button" type="button" data-resource-dialog-close>取消</button>
+        </div>
+    </form>
+{% endpartialdef %}
+
+<p class="resource-dialog-feedback" data-resource-dialog-feedback role="status"></p>
+<dialog class="resource-dialog" data-resource-dialog aria-labelledby="resource-dialog-title">
+    <div class="resource-dialog-heading">
+        <h2 id="resource-dialog-title">添加资料</h2>
+        <button class="icon-button" type="button" data-resource-dialog-close aria-label="关闭添加资料" autofocus>×</button>
+    </div>
+    <p class="resource-dialog-status" data-resource-dialog-status role="status"></p>
+    <div class="resource-dialog-body" data-resource-dialog-body></div>
+</dialog>
+<script src="{% static 'review/resource_dialog.js' %}" defer></script>

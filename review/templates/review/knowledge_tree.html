@@ -1,0 +1,83 @@
+{% extends "review/base.html" %}
+
+{% block title %}知识树{% endblock %}
+
+{% partialdef progress_meter %}
+    {% if progress.total %}
+        <span class="meter">
+            <progress value="{{ progress.percent|floatformat:'-1u' }}" max="100" aria-label="{{ meter_label|default:'学习进度' }}">{{ progress.percent|floatformat:'-1u' }}%</progress>
+            <strong>{{ progress.percent|floatformat:'-1u' }}%</strong>
+        </span>
+    {% else %}
+        <span class="muted empty-meter">待建任务</span>
+    {% endif %}
+{% endpartialdef %}
+
+{% partialdef node_cells %}
+    <span class="node-label">
+        <span class="node-kind">{{ branch.node.get_kind_display }}</span>
+        <a class="node-link" href="{% url 'review:knowledge_detail' branch.node.pk %}">{{ branch.node.title }}</a>
+        {% if branch.node.is_focus %}<span class="stamp stamp-focus"><span aria-hidden="true">✦</span> 重点</span>{% endif %}
+    </span>
+    <span class="stamp mastery-{{ branch.node.mastery }}">{{ branch.node.get_mastery_display }}</span>
+    <span class="node-progress">
+        {% if branch.node.kind == 'chapter' %}
+            {% with progress=branch.progress meter_label='章节进度' %}{% partial progress_meter %}{% endwith %}
+        {% else %}
+            {% with progress=branch.direct meter_label='知识点进度' %}{% partial progress_meter %}{% endwith %}
+        {% endif %}
+    </span>
+{% endpartialdef %}
+
+{% partialdef tree_branch %}
+    <li class="tree-node">
+        {% if branch.children %}
+            <details open>
+                <summary class="node-row">
+                    <span class="tree-toggle" aria-hidden="true"></span>
+                    {% partial node_cells %}
+                </summary>
+                <ul class="tree-nested">
+                    {% for child in branch.children %}
+                        {% with branch=child %}{% partial tree_branch %}{% endwith %}
+                    {% endfor %}
+                </ul>
+            </details>
+        {% else %}
+            <div class="node-row">
+                <span class="tree-dot" aria-hidden="true"></span>
+                {% partial node_cells %}
+            </div>
+        {% endif %}
+    </li>
+{% endpartialdef %}
+
+{% block content %}
+    <div class="subject-overview">
+        <header class="page-heading">
+            <h1>知识树</h1>
+            <div class="actions">
+                <a class="button button-small" href="{% url 'review:resource_import' %}">上传资料生成知识树</a>
+                <a class="button button-small button-ink" href="{% url 'review:create_subject' %}">新建科目</a>
+            </div>
+        </header>
+        <section class="panel subjects-panel" aria-labelledby="subjects-title">
+            <div class="panel-heading">
+                <h2 id="subjects-title">科目</h2>
+            </div>
+            {% if subjects %}
+                <nav class="subjects-nav" aria-label="打开科目脑图">
+                    {% for item in subjects %}
+                        <a href="{% url 'review:subject_mindmap' item.pk %}">
+                            <span class="subject-dot" aria-hidden="true"></span>
+                            <span>{{ item.name }}</span>
+                            <span class="subject-arrow" aria-hidden="true">→</span>
+                        </a>
+                    {% endfor %}
+                </nav>
+            {% else %}
+                <p class="aside-empty">从一门科目开始</p>
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}

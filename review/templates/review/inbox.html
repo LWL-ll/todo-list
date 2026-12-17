@@ -1,0 +1,37 @@
+{% extends "review/base.html" %}
+
+{% block title %}任务收件箱{% endblock %}
+
+{% partialdef inbox_items %}
+    {% if inbox %}
+        <ul class="inbox-list">
+            {% for task in inbox %}
+                <li>
+                    <a class="inbox-item" href="{% url 'review:schedule_task' task.pk %}?date={{ selected|date:'Y-m-d' }}"{% if allow_drag %} draggable="true" data-schedule-url="{% url 'review:schedule_task' task.pk %}"{% endif %}>
+                        <span class="inbox-copy">
+                            <strong>{{ task.title }}</strong>
+                            <span class="muted">{% if task.knowledge_node %}{{ task.knowledge_node }}{% else %}{{ task.get_status_display }}{% endif %}</span>
+                        </span>
+                        <span class="inbox-arrow" aria-hidden="true">→</span>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="planner-empty">暂无待排期任务。</p>
+    {% endif %}
+{% endpartialdef %}
+
+{% block content %}
+    <header class="page-heading" aria-labelledby="inbox-title">
+        <h1 id="inbox-title">任务收件箱</h1>
+        <a class="button button-ink" href="{% url 'review:planning' %}?date={{ selected|date:'Y-m-d' }}">打开复习日历 <span aria-hidden="true">→</span></a>
+    </header>
+    <section class="panel inbox-page" aria-labelledby="inbox-list-title">
+        <div class="panel-heading">
+            <h2 id="inbox-list-title">待排期任务 <span class="count-label">{{ inbox|length }} 张</span></h2>
+            <a class="button button-small" href="{% url 'review:create_task' %}"><span aria-hidden="true">＋</span> 新建任务</a>
+        </div>
+        {% partial inbox_items %}
+    </section>
+{% endblock %}

@@ -1,0 +1,159 @@
+{% extends "review/base.html" %}
+
+{% block title %}{{ node.title }}{% endblock %}
+
+{% block content %}
+    <nav class="breadcrumbs" aria-label="当前位置">
+        <a href="{{ tree_url }}">{{ node.subject.name }}</a>
+        {% for ancestor in ancestors %}
+            <span aria-hidden="true">/</span><a href="{% url 'review:knowledge_detail' ancestor.pk %}">{{ ancestor.title }}</a>
+        {% endfor %}
+        <span aria-hidden="true">/</span><span aria-current="page">{{ node.title }}</span>
+    </nav>
+
+    <header class="page-heading detail-heading" aria-labelledby="node-title">
+        <div class="detail-heading-main">
+            <h1 id="node-title">{{ node.title }}</h1>
+            <div class="stamp-row">
+                <span class="stamp">{{ node.get_kind_display }}</span>
+                <span class="stamp mastery-{{ node.mastery }}">{{ node.get_mastery_display }}</span>
+                {% if node.is_focus %}<span class="stamp stamp-focus"><span aria-hidden="true">✦</span> 重点</span>{% endif %}
+            </div>
+        </div>
+        <div class="actions">
+            <form class="mastery-picker" action="{% url 'review:update_node_mastery' node.pk %}" method="post">
+                {% csrf_token %}
+                <label for="mastery-select">掌握状态</label>
+                <select id="mastery-select" name="mastery">
+                    {% for value, label in mastery_choices %}
+                        <option value="{{ value }}"{% if value == node.mastery %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button class="button button-small" type="submit">更新</button>
+            </form>
+            <a class="button" href="{% url 'review:edit_node' node.pk %}">编辑节点</a>
+            <a class="button button-ink" href="{% url 'review:create_child' node.pk %}"><span aria-hidden="true">＋</span> 添加子节点</a>
+        </div>
+    </header>
+
+    {% if branch.progress.total %}
+        <div class="detail-progress">
+            <span>{% if branch.children %}分支{% else %}学习{% endif %}进度</span>
+            {% include "review/knowledge_tree.html#progress_meter" with progress=branch.progress meter_label='学习进度' %}
+            <span class="count-label">{{ branch.progress.completed }} / {{ branch.progress.total }} 张任务卡</span>
+        </div>
+    {% endif %}
+
+    <div class="workspace detail-workspace">
+        <aside class="detail-sidebar">
+            <section class="panel small-panel" aria-labelledby="prerequisite-title">
+                <h2 id="prerequisite-title">前置知识点</h2>
+                {% if prerequisites %}
+                    <ol class="prereq-list">
+                        {% for prerequisite in prerequisites %}
+                            <li>
+                                <a href="{% url 'review:knowledge_detail' prerequisite.pk %}">
+                                    <span class="prereq-index" aria-hidden="true">{{ forloop.counter }}</span>
+                                    <span class="prereq-copy">
+                                        <span class="prereq-title">{{ prerequisite.title }}</span>
+                                        {% if prerequisite.subject_id != node.subject_id %}<small>{{ prerequisite.subject.name }}</small>{% endif %}
+                                    </span>
+                                </a>
+                                <span class="stamp mastery-{{ prerequisite.mastery }}">{{ prerequisite.get_mastery_display }}</span>
+                            </li>
+                        {% endfor %}
+                    </ol>
+                {% else %}
+                    <p class="muted">暂无前置知识点</p>
+                {% endif %}
+            </section>
+            {% if branch.children %}
+                <section class="panel small-panel" aria-labelledby="children-title">
+                    <div class="small-panel-heading">
+                        <h2 id="children-title">子节点</h2>
+                        <span class="count-label">{{ branch.children|length }} 个</span>
+                    </div>
+                    <ul class="child-rows">
+                        {% for child in branch.children %}
+                            <li>
+                                <a href="{% url 'review:knowledge_detail' child.node.pk %}">{{ child.node.title }}</a>
+                                {% include "review/knowledge_tree.html#progress_meter" with progress=child.progress meter_label='子节点进度' %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            {% endif %}
+        </aside>
+        <section class="panel detail-tasks" aria-labelledby="linked-tasks-title">
+            <div class="panel-heading">
+                <h2 id="linked-tasks-title">{% if node.kind == 'topic' %}知识点待办{% else %}关联任务{% endif %}</h2>
+                {% if node.kind == 'chapter' or not primary_task %}
+                    <a class="button button-small button-ink" href="{% url 'review:create_linked_task' node.pk %}"><span aria-hidden="true">＋</span> {% if node.kind == 'topic' %}创建待办{% else %}添加任务{% endif %}</a>
+                {% endif %}
+            </div>
+            {% if branch.children and node.kind == 'topic' %}
+                <div class="direct-progress">
+                    <span>本节点的任务进度</span>
+                    {% include "review/knowledge_tree.html#progress_meter" with progress=branch.direct meter_label='本节点的任务进度' %}
+                </div>
+            {% endif %}
+            {% if primary_task or tasks %}
+                <div class="cards-grid linked-cards">
+                    {% if primary_task %}
+                        <div class="linked-primary-card">
+                            {% include "review/task_list.html#task_card" with task=primary_task from_node=True %}
+                        </div>
+                    {% endif %}
+                    {% if tasks and node.kind == 'topic' %}<h3 class="linked-history-title">历史任务</h3>{% endif %}
+                    {% for task in tasks %}
+                        {% include "review/task_list.html#task_card" with task=task from_node=True %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state compact-empty">
+                    <h3>暂无关联任务</h3>
+                </div>
+            {% endif %}
+        </section>
+    </div>
+
+    <section class="panel resource-panel resource-linked" aria-labelledby="linked-resources-title">
+        <div class="panel-heading">
+            <h2 id="linked-resources-title">关联资料</h2>
+            <a class="button button-small button-ink" href="{% url 'review:create_linked_resource' node.pk %}" data-resource-dialog-trigger><span aria-hidden="true">＋</span> 添加资料</a>
+        </div>
+        <ul class="resource-rows" data-node-resource-list{% if not resources %} hidden{% endif %}>
+            {% for resource in resources %}
+                <li>
+                    <span class="stamp resource-{{ resource.kind }}">{{ resource.get_kind_display }}</span>
+                    <a href="{% url 'review:resource_detail' resource.pk %}">{{ resource.title }}</a>
+                    {% if resource.page_label %}<span class="muted">{{ resource.page_label }}</span>{% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+        {% if not resources %}
+            <p class="planner-empty" data-node-resource-empty>暂无关联资料。也可在<a href="{% url 'review:resource_list' %}">资料库</a>中编辑已有资料，为它关联这个节点。</p>
+        {% endif %}
+    </section>
+
+    <nav class="tree-pager" aria-label="同级节点导航">
+        {% if previous %}
+            <a class="tree-pager-link tree-pager-prev" href="{% url 'review:knowledge_detail' previous.pk %}">
+                <span aria-hidden="true">←</span>
+                <span><small>上一个</small><strong>{{ previous.title }}</strong></span>
+            </a>
+        {% else %}
+            <span class="tree-pager-link tree-pager-empty" aria-hidden="true"></span>
+        {% endif %}
+        {% if following %}
+            <a class="tree-pager-link tree-pager-next" href="{% url 'review:knowledge_detail' following.pk %}">
+                <span><small>下一个</small><strong>{{ following.title }}</strong></span>
+                <span aria-hidden="true">→</span>
+            </a>
+        {% else %}
+            <span class="tree-pager-link tree-pager-empty" aria-hidden="true"></span>
+        {% endif %}
+    </nav>
+
+    {% include 'review/resource_dialog.html' %}
+{% endblock %}

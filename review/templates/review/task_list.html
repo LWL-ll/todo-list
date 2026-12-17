@@ -1,0 +1,80 @@
+{% extends "review/base.html" %}
+
+{% block title %}任务卡{% endblock %}
+
+{% partialdef task_card %}
+    <article class="task-card task-{{ task.status }}">
+        <div class="stamp-row task-stamps">
+            <span class="stamp status-{{ task.status }}">{{ task.get_status_display }}</span>
+            <span class="stamp stamp-round">{{ task.get_review_round_display }}</span>
+            <span class="priority priority-{{ task.priority }}">{{ task.get_priority_display }}优先级</span>
+        </div>
+        <h3>{{ task.title }}</h3>
+        {% if task.description %}<p class="task-description">{{ task.description }}</p>{% endif %}
+        {% if not from_node %}
+            <div class="task-knowledge">
+                {% if task.knowledge_node %}
+                    <a href="{% url 'review:knowledge_detail' task.knowledge_node_id %}">{{ task.knowledge_node }}</a>
+                    {% include "review/knowledge_tree.html#progress_meter" with progress=progress meter_label='知识点进度' %}
+                {% else %}
+                    <span class="muted">暂无关联知识点</span>
+                {% endif %}
+            </div>
+        {% endif %}
+        <a class="task-schedule" href="{% url 'review:schedule_task' task.pk %}">
+            {% if task.scheduled_date %}
+                <span class="muted">排期</span> {{ task.scheduled_date|date:"n月j日" }}
+                {% if task.start_time %} {{ task.start_time|time:"H:i" }}–{{ task.end_time|time:"H:i" }}{% endif %}
+            {% else %}
+                安排日期 <span aria-hidden="true">→</span>
+            {% endif %}
+        </a>
+        <div class="card-actions">
+            <a class="button button-small" href="{% url 'review:edit_task' task.pk %}" aria-label="编辑任务：{{ task.title }}">编辑</a>
+            <form action="{% url 'review:update_task_status' task.pk %}" method="post">
+                {% csrf_token %}
+                {% if from_node %}<input type="hidden" name="from_node" value="1">{% endif %}
+                {% if active_status %}<input type="hidden" name="filter" value="{{ active_status }}">{% endif %}
+                {% if task.status == 'done' %}
+                    <button class="button button-small" type="submit" name="status" value="pending" aria-label="重新打开任务：{{ task.title }}">重新打开</button>
+                {% else %}
+                    <button class="button button-small button-mint" type="submit" name="status" value="done" aria-label="完成任务：{{ task.title }}"><span aria-hidden="true">✓</span> 完成</button>
+                {% endif %}
+            </form>
+        </div>
+    </article>
+{% endpartialdef %}
+
+{% block content %}
+    <header class="page-heading" aria-labelledby="tasks-title">
+        <h1 id="tasks-title">任务卡</h1>
+        <a class="button button-ink" href="{% url 'review:create_task' %}"><span aria-hidden="true">＋</span> 新建任务</a>
+    </header>
+    <section class="task-board" aria-labelledby="task-board-title">
+        <div class="task-toolbar module-toolbar">
+            <h2 id="task-board-title">任务列表 <span class="count-label">{{ task_cards|length }} 张</span></h2>
+            <nav class="status-filters" aria-label="按任务状态筛选">
+                <a href="{% url 'review:task_list' %}"{% if not active_status %} aria-current="true"{% endif %}>全部</a>
+                {% for value, label in statuses %}
+                    <a href="{% url 'review:task_list' %}?status={{ value }}"{% if active_status == value %} aria-current="true"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </nav>
+        </div>
+
+        {% if task_cards %}
+            <div class="cards-grid">
+                {% for task, progress in task_cards %}{% partial task_card %}{% endfor %}
+            </div>
+        {% else %}
+            <div class="panel empty-state">
+                {% if active_status %}
+                    <h3>这个状态下暂无任务</h3>
+                    <a class="text-link" href="{% url 'review:task_list' %}">查看全部任务 →</a>
+                {% else %}
+                    <h3>还没有任务卡</h3>
+                    <p>可以先创建任务卡，再选择关联的知识点。</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

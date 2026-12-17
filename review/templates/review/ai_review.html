@@ -1,0 +1,169 @@
+{% extends "review/base.html" %}
+
+{% block title %}智能复习{% endblock %}
+
+{% block content %}
+    <header class="page-heading" aria-labelledby="review-title">
+        <h1 id="review-title">智能复习</h1>
+        <form class="review-scope" method="get">
+            <label for="review-scope">分析范围</label>
+            <select id="review-scope" name="scope">
+                <option value="all"{% if scope == 'all' %} selected{% endif %}>全部科目</option>
+                {% if subjects %}
+                    <optgroup label="科目">
+                        {% for key, subject in subjects %}<option value="{{ key }}"{% if key == scope %} selected{% endif %}>{{ subject.name }}</option>{% endfor %}
+                    </optgroup>
+                {% endif %}
+                {% if exams %}
+                    <optgroup label="考试">
+                        {% for key, exam in exams %}<option value="{{ key }}"{% if key == scope %} selected{% endif %}>{{ exam.title }}（{{ exam.date|date:"n月j日" }}）</option>{% endfor %}
+                    </optgroup>
+                {% endif %}
+            </select>
+            <button class="button button-small button-ink" type="submit">查看</button>
+        </form>
+    </header>
+    <div id="local-analysis" class="review-grid">
+        <section class="panel review-panel" aria-labelledby="rounds-title">
+            <div class="panel-heading"><h2 id="rounds-title">复习轮次</h2><span class="count-label">已完成 / 总任务</span></div>
+            <ul class="review-rounds">
+                {% for row in report.rounds %}
+                    <li><span>{{ row.number.label }}</span><strong>{{ row.completed }} / {{ row.total }}</strong></li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="panel review-panel" aria-labelledby="weaknesses-title">
+            <div class="panel-heading"><h2 id="weaknesses-title">薄弱知识点</h2><span class="count-label">{{ report.weaknesses|length }} 个</span></div>
+            {% if report.weaknesses %}
+                <ul class="review-rows">
+                    {% for topic in report.weaknesses %}
+                        <li><a href="{% url 'review:knowledge_detail' topic.node.pk %}">{{ topic.node }}</a><span class="stamp mastery-shaky">不牢固</span></li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="planner-empty">当前范围暂无标记为不牢固的知识点。</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <div class="review-grid review-section">
+        <section class="panel review-panel" aria-labelledby="priority-title">
+            <div class="panel-heading"><h2 id="priority-title">复习优先级</h2></div>
+            {% if priority %}
+                <ol class="review-priority">
+                    {% for topic in priority %}
+                        <li>
+                            <a href="{% url 'review:knowledge_detail' topic.node.pk %}">{{ topic.node }}</a>
+                            <p class="muted">{{ topic.reasons|join:"、" }}</p>
+                            {% if topic.node.unmet_prerequisites %}
+                                <p class="muted">可先复习 {% for prerequisite in topic.node.unmet_prerequisites %}<a href="{% url 'review:knowledge_detail' prerequisite.pk %}">{{ prerequisite.title }}</a>{% if not forloop.last %}、{% endif %}{% endfor %}</p>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ol>
+            {% else %}
+                <p class="planner-empty">当前范围暂无需要优先处理的知识点。</p>
+            {% endif %}
+        </section>
+
+        <section class="panel review-panel model-panel" aria-labelledby="ai-advice-title">
+            <div class="panel-heading"><h2 id="ai-advice-title">AI 建议</h2></div>
+            <div class="review-panel-body">
+                {% if model_ready and report.topics %}
+                    <form method="post" action="{% url 'review:ai_review' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="scope" value="{{ scope }}">
+                        <p class="muted">点击生成时，会向 DeepSeek 发送当前范围内 {{ model_topic_count }} 个知识点的必要摘要，可能产生 API 费用。</p>
+                        <button class="button button-small button-ink" type="submit" name="action" value="generate">生成 AI 建议</button>
+                    </form>
+                {% elif not model_ready and not model_message %}
+                    <p class="muted">在 Django 进程的环境中设置 <code>DEEPSEEK_API_KEY</code> 即可启用 DeepSeek。默认使用 <code>deepseek-flash</code>，可通过 <code>DEEPSEEK_MODEL</code> 更换模型。</p>
+                {% elif not model_message %}
+                    <p class="muted">在当前范围添加知识点后可生成建议。</p>
+                {% endif %}
+                {% if model_message %}<p class="review-model-message" role="status">{{ model_message }} 可以继续查看本地分析。</p>{% endif %}
+                {% if advice %}
+                    <p class="review-model-summary">{{ advice.summary }}</p>
+                    {% if advice.recommendations %}
+                        <ol class="review-priority review-model-list">
+                            {% for item in advice.recommendations %}
+                                <li>
+                                    <a href="{% url 'review:knowledge_detail' item.node.pk %}">{{ item.node }}</a>
+                                    <p class="muted">{{ item.reason }}</p><p>{{ item.next_step }}</p>
+                                    {% if item.action %}<a class="button button-small" href="{{ item.action.url }}">{{ item.action.item.label }}</a>{% endif %}
+                                </li>
+                            {% endfor %}
+                        </ol>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </section>
+    </div>
+
+    <section class="panel review-panel review-section" aria-labelledby="coverage-title">
+        <div class="panel-heading">
+            <h2 id="coverage-title">{% if report.exam %}考试范围与遗漏{% else %}知识点掌握情况{% endif %}</h2>
+            {% if report.exam %}<a class="text-link" href="{% url 'review:edit_exam' report.exam.pk %}">编辑考试范围</a>{% endif %}
+        </div>
+        {% if report.exam %}
+            <p class="review-exam-meta">{{ report.exam.date|date:"Y年n月j日" }}{% if report.exam.start_time %} {{ report.exam.start_time|time:"H:i" }} 开考{% else %} · 考试时段待定{% endif %} · 统计关联这场考试的任务</p>
+        {% endif %}
+        {% if report.topics %}
+            <ul class="review-topic-list">
+                {% for topic in report.topics %}
+                    <li><details>
+                        <summary>
+                            <strong>{{ topic.node }}</strong>
+                            <span class="stamp mastery-{{ topic.node.mastery }}">{{ topic.assessment }}</span>
+                            {% if topic.node.is_focus %}<span class="stamp stamp-focus">重点</span>{% endif %}
+                            {% if topic.coverage and topic.coverage.notes %}<span class="stamp review-gap">有复习缺口</span>{% endif %}
+                            <span class="muted">任务 {{ topic.completed }} / {{ topic.tasks|length }}</span>
+                        </summary>
+                        <div class="review-topic-body">
+                            <p class="review-topic-rounds">{% for row in topic.rounds %}<span>{{ row.number.label }} {{ row.completed }}/{{ row.total }}</span>{% endfor %}</p>
+                            {% if topic.coverage %}
+                                <p>考前完成 {{ topic.coverage.completed_before }} 张</p>
+                                {% if topic.coverage.notes %}<ul class="review-notes">{% for note in topic.coverage.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+                            {% endif %}
+                            {% if topic.tasks %}
+                                <ul class="plain-list review-topic-tasks">
+                                    {% for task in topic.tasks %}
+                                        <li><a href="{% url 'review:edit_task' task.pk %}">{{ task.title }}</a> <span class="muted">{{ task.get_review_round_display }} · {{ task.get_status_display }}</span></li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                            <a class="text-link" href="{% url 'review:knowledge_detail' topic.node.pk %}">查看知识点</a>
+                        </div>
+                    </details></li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="planner-empty">{% if report.exam %}这场考试的范围里还没有知识点。{% else %}当前范围还没有知识点，可从知识树添加。{% endif %}</p>
+        {% endif %}
+        {% if report.outside_tasks %}
+            <details class="review-outside">
+                <summary>{{ report.outside_tasks|length }} 张考试任务尚未关联到范围内的知识点</summary>
+                <ul>{% for task in report.outside_tasks %}<li><a href="{% url 'review:edit_task' task.pk %}">{{ task.title }}</a></li>{% endfor %}</ul>
+            </details>
+        {% endif %}
+    </section>
+
+    <section class="panel review-panel review-section" aria-labelledby="actions-title">
+        <div class="panel-heading"><h2 id="actions-title">计划调整与补任务</h2></div>
+        {% if actions %}
+            <ul class="review-rows review-action-list">
+                {% for action in actions %}
+                    <li>
+                        <div><strong>{% if action.item.task %}{{ action.item.task.title }}{% else %}{{ action.item.node }}{% endif %}</strong>
+                            <p class="muted">{{ action.item.reason }}{% if action.item.suggested_date %} 建议日期 {{ action.item.suggested_date|date:"n月j日" }}。{% endif %}</p>
+                        </div>
+                        <a class="button button-small" href="{{ action.url }}">{{ action.item.label }}</a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="planner-empty">当前范围暂无补任务或改期建议。</p>
+        {% endif %}
+    </section>
+{% endblock %}

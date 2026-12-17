@@ -1,0 +1,35 @@
+{% extends "review/base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+    <div class="form-layout">
+        <a class="back-link" href="{{ back_url }}">← 返回</a>
+        <section class="panel editor" aria-labelledby="form-title">
+            <div class="editor-header">
+                <h1 id="form-title">{{ title }}</h1>
+                {% if subject %}<p>{{ subject.name }}</p>{% endif %}
+            </div>
+            <form class="editor-form" method="post">
+                {% csrf_token %}
+                {{ form.non_field_errors }}
+                {% for field in form %}
+                    <div class="form-field{% if field.field.widget.input_type == 'checkbox' %} checkbox-field{% endif %}">
+                        {% if field.field.widget.input_type == 'checkbox' %}
+                            <div>{{ field }} {{ field.label_tag }}</div>
+                        {% else %}
+                            {{ field.label_tag }}
+                            {{ field }}
+                        {% endif %}
+                        {% if field.help_text %}<p class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+                        {{ field.errors }}
+                    </div>
+                {% endfor %}
+                <div class="actions form-actions">
+                    <button class="button button-ink" type="submit">保存</button>
+                    <a class="button" href="{{ back_url }}">取消</a>
+                </div>
+            </form>
+        </section>
+    </div>
+{% endblock %}
